@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 import numpy as np
 
@@ -128,8 +129,9 @@ class OnnxEmbedder:
         self.session = ort.InferenceSession(
             model_path, providers=["CPUExecutionProvider"]
         )
-        self.tokenizer = Tokenizer.from_file(tokenizer_path)
-        self.tokenizer.enable_truncation(max_length=MAX_LENGTH)
+        self.tokenizer = _truncating_encoder(
+            Tokenizer.from_file(tokenizer_path), MAX_LENGTH
+        )
         self.pooling = pooling
         self.revision = revision
         self.prefix = prefix
@@ -219,6 +221,27 @@ class OnnxEmbedder:
             input_ids[i, :length] = e.ids
             attention_mask[i, :length] = e.attention_mask
         return input_ids, attention_mask
+
+
+def _truncating_encoder(tokenizer: Any, max_length: int) -> Any:
+    """Return an object whose encode_batch() truncates to ``max_length``.
+
+    tokenizers 1.0 changed both halves of this. Truncation became a
+    ``truncation`` property taking a ``Truncation`` object instead of the
+    ``enable_truncation()`` method, and encoding moved off ``Tokenizer`` onto
+    the ``CompiledTokenizer`` that ``compile()`` builds. The ids and attention
+    masks it returns are the same, so both versions are supported here rather
+    than pinning either side.
+    """
+    if hasattr(tokenizer, "enable_truncation"):  # tokenizers < 1.0
+        tokenizer.enable_truncation(max_length=max_length)
+        return tokenizer
+
+    from tokenizers import Truncation  # type: ignore[import-not-found,import-untyped]
+
+    tokenizer.truncation = Truncation(max_length=max_length)
+    # compile() snapshots the settings, so it has to come after truncation.
+    return tokenizer.compile()
 
 
 def _plan_batches(

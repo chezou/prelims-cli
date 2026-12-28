@@ -272,3 +272,26 @@ def test_l2_normalize_zero_vector() -> None:
     result = _l2_normalize(x)
     # Should not produce NaN
     assert not np.any(np.isnan(result))
+
+
+def test_truncating_encoder_truncates_with_the_installed_tokenizers() -> None:
+    """Covers whichever tokenizers is installed: 0.x and 1.0 differ here.
+
+    1.0 replaced enable_truncation() with a truncation property and moved
+    encode_batch() onto the compiled tokenizer; both have to truncate and
+    return ids with a matching attention mask.
+    """
+    tokenizers = pytest.importorskip("tokenizers")
+    from prelims_cli.embedding.inference import _truncating_encoder
+
+    tokenizer = tokenizers.Tokenizer(
+        tokenizers.models.WordLevel({"[UNK]": 0, "a": 1, "b": 2}, unk_token="[UNK]")
+    )
+    tokenizer.pre_tokenizer = tokenizers.pre_tokenizers.Whitespace()
+    encoder = _truncating_encoder(tokenizer, 4)
+
+    long, short = encoder.encode_batch(["a b " * 10, "b a"])
+    assert list(long.ids) == [1, 2, 1, 2]
+    assert list(short.ids) == [2, 1]
+    assert list(long.attention_mask) == [1, 1, 1, 1]
+    assert list(short.attention_mask) == [1, 1]
