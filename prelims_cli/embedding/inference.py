@@ -108,6 +108,7 @@ class OnnxEmbedder:
         )
         from tokenizers import (  # type: ignore[import-not-found,import-untyped]
             Tokenizer,
+            Truncation,
         )
 
         model_path = hf_hub_download(
@@ -128,8 +129,11 @@ class OnnxEmbedder:
         self.session = ort.InferenceSession(
             model_path, providers=["CPUExecutionProvider"]
         )
-        self.tokenizer = Tokenizer.from_file(tokenizer_path)
-        self.tokenizer.enable_truncation(max_length=MAX_LENGTH)
+        tokenizer = Tokenizer.from_file(tokenizer_path)
+        tokenizer.truncation = Truncation(max_length=MAX_LENGTH)
+        # Encoding lives on the compiled tokenizer, and compile() takes a
+        # snapshot of the settings, so it has to come after truncation.
+        self.tokenizer = tokenizer.compile()
         self.pooling = pooling
         self.revision = revision
         self.prefix = prefix
