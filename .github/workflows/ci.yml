@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9
@@ -26,9 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        # tokenizers 1.0 needs Python 3.11+, so the lock resolves 3.10 to 0.x:
-        # 3.10 keeps the real models tested on the pre-1.0 API too.
-        python-version: ["3.10", "3.11", "3.13"]
+        python-version: ["3.11", "3.13"]
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9
